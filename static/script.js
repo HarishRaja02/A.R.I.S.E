@@ -1,4 +1,65 @@
 // --- Global Router ---
+
+// --- Animation Configuration ---
+const processingSteps = ['uploading', 'processing', 'analyzing', 'complete'];
+const defaultTexts = {
+    'uploading': 'Securely Uploading...',
+    'processing': 'Extracting Text & Metadata...',
+    'analyzing': 'Running A.R.I.S.E Inference Engine...',
+    'complete': 'Process Complete!'
+};
+
+function updateProcessingUI(status, customText = null) {
+    const modal = document.getElementById('processing-modal');
+    const content = document.getElementById('processing-content');
+    
+    if (status === 'idle') {
+        if(modal) {
+            modal.classList.add('opacity-0');
+            if(content) {
+                content.classList.remove('scale-100');
+                content.classList.add('scale-95');
+            }
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+        return;
+    } else {
+        if(modal) {
+            modal.classList.remove('hidden');
+            // Small timeout to allow display:block to apply before opacity transition
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                if(content) {
+                    content.classList.remove('scale-95');
+                    content.classList.add('scale-100');
+                }
+            }, 10);
+        }
+    }
+
+    // Text Update
+    const textEl = document.getElementById('proc-status-text');
+    if(textEl) {
+        textEl.innerText = customText || defaultTexts[status] || 'Processing...';
+    }
+
+    // Progress Bar
+    const currentIndex = processingSteps.indexOf(status);
+    const lineEl = document.getElementById('proc-line');
+    if (currentIndex >= 0 && lineEl) {
+        const progressPercent = (currentIndex / (processingSteps.length - 1)) * 100;
+        lineEl.style.width = `${progressPercent}%`;
+    }
+
+    // Steps Visuals
+    document.querySelectorAll('.proc-step').forEach((el, idx) => {
+        el.classList.remove('active', 'completed');
+        if (idx < currentIndex) el.classList.add('completed');
+        else if (idx === currentIndex) el.classList.add('active');
+    });
+    
+    if(window.lucide) lucide.createIcons();
+}
 const router = {
     history: [],
     navigate: function(viewId, params = {}) {
@@ -449,44 +510,54 @@ async function startUpload() {
     const jd = document.getElementById('upload-jd').value;
     if(!jd) return alert("Enter JD.");
     
-    // Check dropdown for selected project
     const select = document.getElementById('upload-project-select');
     const selectedProjectId = select ? select.value : currentProjectId;
 
-    const btn = document.getElementById('btn-upload');
-    const ogText = btn.innerText;
-    btn.innerHTML = `<div class="loader border-white border-t-transparent mx-auto"></div>`;
-    btn.disabled = true;
-
-    // Use specific endpoint OR standalone
     const url = selectedProjectId ? `/projects/${selectedProjectId}/upload_resume` : '/upload_resume';
     const formData = new FormData();
     uploadFiles.forEach(f => formData.append('resume', f));
     formData.append('job_description', jd);
 
     try {
+        // 1. Uploading
+        updateProcessingUI('uploading');
+
+        // Simulate a brief "Processing" phase for visual smoothness
+        setTimeout(() => updateProcessingUI('processing'), 800);
+        
+        // 2. Analyzing (Start the real fetch)
+        // We set this just before the heavy wait
+        setTimeout(() => updateProcessingUI('analyzing'), 2000);
+
         const res = await fetch(url, { method: 'POST', body: formData });
         const data = await res.json();
         
         if(data.candidates) {
+            // 3. Complete
+            updateProcessingUI('complete', `Analyzed ${data.candidates.length} Resume(s)!`);
+            
+            // Wait 1.5s to show completion before closing
+            await new Promise(r => setTimeout(r, 1500));
+            updateProcessingUI('idle');
+
             uploadFiles = [];
             document.getElementById('file-list').innerHTML = '';
             
-            // Navigate to results
             if(selectedProjectId) {
                 router.navigate('project-detail', {id: selectedProjectId});
             } else {
-                // STANDALONE RESULTS DISPLAY
-                router.navigate('project-detail'); // Switch view first
+                router.navigate('project-detail'); 
                 document.getElementById('detail-title').innerText = "Instant Analysis";
-                document.getElementById('detail-subtitle').innerText = "Results from recent upload (Not saved to project)";
-                renderCandidatesGrid(data.candidates); // Render manually
+                document.getElementById('detail-subtitle').innerText = "Results from recent upload";
+                renderCandidatesGrid(data.candidates); 
             }
+        } else {
+            throw new Error(data.error || "Upload failed");
         }
-    } catch(e) { console.error(e); alert("Upload failed"); } 
-    finally {
-        btn.innerHTML = ogText;
-        btn.disabled = false;
+    } catch(e) { 
+        console.error(e); 
+        alert("Upload/Analysis failed: " + e.message); 
+        updateProcessingUI('idle');
     }
 }
 
@@ -650,15 +721,12 @@ async function processGmailResumes() {
 
     if(!jd) return alert("Please enter a Job Description.");
 
-    const btn = document.getElementById('btn-gmail-analyze');
-    const originalText = btn.innerHTML;
-    btn.innerHTML = '<div class="loader w-4 h-4 border-white"></div> Processing...';
-    btn.disabled = true;
-
     try {
         let targetPid = projectId;
 
-        // If no project selected, create one first
+        // 1. Connection Phase
+        updateProcessingUI('uploading', 'Connecting to Gmail...');
+        
         if(!targetPid) {
             const pRes = await fetch('/projects', { 
                 method:'POST', 
@@ -669,8 +737,14 @@ async function processGmailResumes() {
             targetPid = pData.project.id;
         }
 
-        // Fetch & Analyze
-        await fetch('/fetch_resumes', {
+        // 2. Scanning Phase (Visual update before the big fetch)
+        setTimeout(() => updateProcessingUI('processing', `Scanning for "${role}"...`), 1000);
+
+        // 3. Analysis Phase (Visual update)
+        setTimeout(() => updateProcessingUI('analyzing', 'AI Scoring & Extraction...'), 2500);
+
+        // Actual Backend Call
+        const res = await fetch('/fetch_resumes', {
             method: 'POST',
             headers: {'Content-Type':'application/json'},
             body: JSON.stringify({
@@ -680,18 +754,26 @@ async function processGmailResumes() {
                 job_description: jd
             })
         });
-
-        // Navigate to results
-        router.navigate('project-detail', {id: targetPid});
         
-        // Reset view for next time
+        const data = await res.json();
+
+        // 4. Complete
+        if(data.candidates && data.candidates.length > 0) {
+            updateProcessingUI('complete', `Found & Analyzed ${data.candidates.length} Candidates!`);
+        } else {
+             updateProcessingUI('complete', 'No matching resumes found.');
+        }
+
+        await new Promise(r => setTimeout(r, 1500));
+        updateProcessingUI('idle');
+
+        router.navigate('project-detail', {id: targetPid});
         setTimeout(resetGmailView, 1000);
 
     } catch(e) {
         console.error(e);
-        alert("Analysis failed.");
-        btn.innerHTML = originalText;
-        btn.disabled = false;
+        alert("Gmail Analysis failed.");
+        updateProcessingUI('idle');
     }
 }
 

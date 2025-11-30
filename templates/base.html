@@ -4,9 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>A.R.I.S.E - Intelligent Recruitment</title>
+    
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -21,9 +20,24 @@
             }
         }
     </script>
+
+    <script>
+        // Check localStorage immediately
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <style>
+        /* Animations */
         .fade-in-up { animation: fadeInUp 0.5s ease-out forwards; opacity: 0; transform: translateY(20px); }
         @keyframes fadeInUp { to { opacity: 1; transform: translateY(0); } }
+        
         .loader { border: 3px solid #f3f3f3; border-top: 3px solid #FF6B00; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         
@@ -32,6 +46,65 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
         .dark ::-webkit-scrollbar-thumb { background: #475569; }
+
+        /* --- ANIMATION STEPPER STYLES --- */
+        
+        /* Base Icon (Pending State) */
+        .proc-step .proc-icon {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            background-color: white; 
+            border: 4px solid #e5e7eb; /* Grey Ring */
+            color: #9ca3af; 
+            z-index: 20;
+            position: relative;
+        }
+        .dark .proc-step .proc-icon {
+            background-color: #1E212B; 
+            border-color: #374151;
+        }
+
+        /* Active State (Orange Ring) */
+        .proc-step.active .proc-icon {
+            background-color: white !important;
+            border-color: #FF6B00 !important;
+            color: #FF6B00 !important;
+            transform: scale(1.25);
+            box-shadow: 0 0 0 5px rgba(255, 107, 0, 0.1);
+        }
+        .dark .proc-step.active .proc-icon {
+             background-color: #1E212B !important;
+        }
+        .proc-step.active .proc-icon i,
+        .proc-step.active .proc-icon svg {
+             color: #FF6B00 !important;
+             stroke: #FF6B00 !important;
+        }
+        .proc-step.active .proc-label {
+            color: #FF6B00 !important;
+            font-weight: 800;
+        }
+        .proc-step.active .proc-spinner {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Completed State (Green Fill) */
+        .proc-step.completed .proc-icon {
+            background-color: #10B981 !important;
+            border-color: #10B981 !important;
+            color: white !important;
+            transform: scale(1.0);
+        }
+        .proc-step.completed .proc-icon i,
+        .proc-step.completed .proc-icon svg {
+             color: white !important;
+             stroke: white !important;
+        }
+        .proc-step.completed .proc-label {
+            color: #10B981 !important;
+            font-weight: 700;
+        }
+        .proc-step.completed .proc-spinner { opacity: 0; }
     </style>
 </head>
 <body class="bg-gray-50 text-gray-900 dark:bg-dark-bg dark:text-gray-100 transition-colors duration-300 min-h-screen flex flex-col font-sans">
@@ -56,14 +129,16 @@
                     <div class="bg-gradient-to-br from-orange-500 to-red-600 p-2 rounded-lg text-white font-bold text-xl">In</div>
                     <span class="font-bold text-xl tracking-tight group-hover:text-primary transition-colors">Introlligent</span>
                 </a>
-                <div class="hidden md:flex items-center gap-8" id="nav-links">
-                    </div>
+                <div class="hidden md:flex items-center gap-8" id="nav-links"></div>
             </div>
+            
             <div class="flex items-center gap-4">
-                <button onclick="document.documentElement.classList.toggle('dark')" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition">
+                <button onclick="toggleTheme()" class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition">
                     <i data-lucide="moon" class="w-5 h-5"></i>
                 </button>
+                
                 <div class="h-6 w-px bg-gray-200 dark:bg-gray-700"></div>
+                
                 <div class="flex items-center gap-3">
                     <div class="text-right hidden sm:block">
                         <p class="text-sm font-bold leading-none">{{ session.get('username') }}</p>
@@ -133,8 +208,86 @@
         }
         function handleChatKey(e) { if(e.key === 'Enter') sendMessage(); }
     </script>
+    
     <script src="{{ url_for('static', filename='script.js') }}"></script>
     <script>lucide.createIcons();</script>
     
+    <script>
+        function toggleTheme() {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            }
+        }
+    </script>
+
+    <div id="processing-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm transition-opacity duration-300 opacity-0">
+        <div class="bg-white dark:bg-dark-card w-full max-w-2xl p-10 rounded-3xl shadow-2xl relative overflow-hidden border border-gray-200 dark:border-gray-700 transform scale-95 transition-transform duration-300" id="processing-content">
+            
+            <div class="absolute inset-0 opacity-5 pointer-events-none" 
+                 style="background-image: radial-gradient(#6b7280 1px, transparent 1px); background-size: 24px 24px;">
+            </div>
+
+            <div class="relative z-10 flex flex-col items-center w-full">
+                <h3 id="proc-status-text" class="text-2xl font-bold text-gray-900 dark:text-white mb-10 text-center animate-pulse">
+                    Initializing...
+                </h3>
+
+                <div class="relative w-full px-4">
+                    <div class="absolute top-[21px] left-4 right-4 h-1.5 bg-gray-100 dark:bg-gray-700 rounded-full z-0"></div>
+                    
+                    <div id="proc-line" 
+                         class="absolute top-[21px] left-4 h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-orange-500 rounded-full transition-all duration-700 ease-out z-10" 
+                         style="width: 0%">
+                    </div>
+
+                    <div class="relative flex justify-between w-full z-20">
+                        
+                        <div class="proc-step flex flex-col items-center gap-3 relative group" data-step="uploading">
+                            <div class="proc-icon w-12 h-12 rounded-full flex items-center justify-center shadow-sm">
+                                <i data-lucide="upload-cloud" class="w-5 h-5 transition-colors duration-300"></i>
+                            </div>
+                            <span class="proc-label text-xs font-bold uppercase tracking-wider text-gray-400 transition-colors duration-300">Start</span>
+                            <div class="proc-spinner absolute -bottom-6 opacity-0 transition-opacity duration-300 flex items-center gap-1 text-[10px] text-primary font-bold">
+                                <i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> Working
+                            </div>
+                        </div>
+
+                        <div class="proc-step flex flex-col items-center gap-3 relative group" data-step="processing">
+                            <div class="proc-icon w-12 h-12 rounded-full flex items-center justify-center shadow-sm">
+                                <i data-lucide="file-text" class="w-5 h-5 transition-colors duration-300"></i>
+                            </div>
+                            <span class="proc-label text-xs font-bold uppercase tracking-wider text-gray-400 transition-colors duration-300">Extracting</span>
+                            <div class="proc-spinner absolute -bottom-6 opacity-0 transition-opacity duration-300 flex items-center gap-1 text-[10px] text-primary font-bold">
+                                <i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> Working
+                            </div>
+                        </div>
+
+                        <div class="proc-step flex flex-col items-center gap-3 relative group" data-step="analyzing">
+                            <div class="proc-icon w-12 h-12 rounded-full flex items-center justify-center shadow-sm">
+                                <i data-lucide="cpu" class="w-5 h-5 transition-colors duration-300"></i>
+                            </div>
+                            <span class="proc-label text-xs font-bold uppercase tracking-wider text-gray-400 transition-colors duration-300">AI Analysis</span>
+                            <div class="proc-spinner absolute -bottom-6 opacity-0 transition-opacity duration-300 flex items-center gap-1 text-[10px] text-primary font-bold">
+                                <i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> Working
+                            </div>
+                        </div>
+
+                        <div class="proc-step flex flex-col items-center gap-3 relative group" data-step="complete">
+                            <div class="proc-icon w-12 h-12 rounded-full flex items-center justify-center shadow-sm">
+                                <i data-lucide="check-circle-2" class="w-5 h-5 transition-colors duration-300"></i>
+                            </div>
+                            <span class="proc-label text-xs font-bold uppercase tracking-wider text-gray-400 transition-colors duration-300">Finished</span>
+                        </div>
+                        
+                    </div>
+                </div>
+                </div>
+        </div>
+    </div>
+
 </body>
 </html>

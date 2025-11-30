@@ -900,6 +900,11 @@ def generate_candidate_profile_hr(job_description, resume_text, matched_keywords
     - Do not invent details. If uncertain, write "Not clearly specified".
     - Avoid repeating evidence across multiple sections.
     - Follow the exact section order:
+        COMMUNICATION REMOVAL RULE (IMPORTANT):
+    - Do NOT evaluate, mention, or infer communication skills, interpersonal skills, soft skills, teamwork ability, or stakeholder communication.
+    - Ignore grammar, writing clarity, formatting quality, or sentence structure as indicators of communication skill.
+    - Only assess technical skills, project responsibilities, domain knowledge, and job-relevant experience.
+    - If the resume includes phrases like “collaborated” or “worked with teams,” interpret them strictly as technical workflow context, not communication abilities.
     1. Basic Information
     2. Strengths & Weaknesses
     3. HR Summary & Justification
@@ -928,7 +933,7 @@ def generate_candidate_profile_hr(job_description, resume_text, matched_keywords
 2. Strengths & Weaknesses
 
 
-    List 2–3 strengths and 2–3 weaknesses.
+    List must 3 strengths and must 3 weaknesses.
 
     Format:
     - Strength: <statement> — [specific evidence]
@@ -1262,9 +1267,6 @@ def fetch_resumes():
     for i, meta in enumerate(downloaded_resumes):
         # 🚨 BATCH DELAY CHECK 🚨
         # Apply the delay after processing the 3rd, 6th, 9th, etc. candidate (i=2, i=5, i=8, ...)
-        if i > 0 and i % BATCH_SIZE == 0:
-            print(f"--- Completed Batch {i//BATCH_SIZE}. Pausing for {BATCH_DELAY_SECONDS} seconds to comply with rate limits. ---")
-            time.sleep(BATCH_DELAY_SECONDS)
             
         filepath = meta.get("filepath")
         if not filepath or not os.path.exists(filepath):
@@ -1536,9 +1538,6 @@ def upload_resume_standalone():
             
         # 🚨 BATCH DELAY CHECK 🚨
         # Apply the delay after processing the 3rd, 6th, 9th, etc. candidate (i=2, i=5, i=8, ...)
-        if i > 0 and i % BATCH_SIZE == 0:
-            print(f"--- Completed Batch {i//BATCH_SIZE} (Standalone). Pausing for {BATCH_DELAY_SECONDS} seconds to comply with rate limits. ---")
-            time.sleep(BATCH_DELAY_SECONDS)
             
         filename = secure_filename(file.filename)
         
@@ -1654,9 +1653,6 @@ def upload_resume_to_project(project_id):
             
         # 🚨 BATCH DELAY CHECK 🚨
         # Apply the delay after processing the 3rd, 6th, 9th, etc. candidate (i=2, i=5, i=8, ...)
-        if i > 0 and i % BATCH_SIZE == 0:
-            print(f"--- Completed Batch {i//BATCH_SIZE} (Project {project_id}). Pausing for {BATCH_DELAY_SECONDS} seconds to comply with rate limits. ---")
-            time.sleep(BATCH_DELAY_SECONDS)
 
         filename = secure_filename(file.filename)
         
